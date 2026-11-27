@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.21)
+project(FlowScheme LANGUAGES CXX)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+qt_add_executable(FlowScheme WIN32 src/main.cpp)
+target_compile_features(FlowScheme PRIVATE cxx_std_17)
+target_link_libraries(FlowScheme PRIVATE Qt6::Widgets)
+if(MSVC)
+    target_compile_options(FlowScheme PRIVATE /utf-8)
+endif()

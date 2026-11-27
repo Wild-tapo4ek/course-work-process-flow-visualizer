@@ -1,0 +1,5 @@
+/build*/
+/.vs/
+CMakeUserPresets.json
+*.user
+/Kursovaya_2026 (1).pdf
