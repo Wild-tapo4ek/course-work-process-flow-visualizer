@@ -1,0 +1,16 @@
+{
+  "name": "Смешение с возвратом",
+  "nodes": [
+    {"id":"M1","type":"mixer","x":0,"y":0},
+    {"id":"S1","type":"splitter","x":340,"y":0}
+  ],
+  "inputs": [
+    {"id":"A","to":"M1","flow":60,"temperature":20,"cp":4},
+    {"id":"B","to":"M1","flow":40,"temperature":80,"cp":2}
+  ],
+  "streams": [
+    {"id":"F1","from":"M1","to":"S1"},
+    {"id":"R1","from":"S1","to":"M1","fraction":0.25},
+    {"id":"P1","from":"S1","fraction":0.75}
+  ]
+}
