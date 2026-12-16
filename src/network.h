@@ -28,7 +28,7 @@ struct Network {
 struct Result {
     std::vector<State> streams;
     int iterations = 0;
-    double flowError = 0, tempError = 0;
+    double flowError = 0, tempError = 0, cpError = 0;
     bool converged = false;
 };
 Network parse(const QJsonObject &object);

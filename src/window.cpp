@@ -26,6 +26,11 @@ Window::Window()
     calculate = bar->addAction("Рассчитать");
     history = bar->addAction("История");
     bar->addSeparator();
+    exportPngAction = bar->addAction("Экспорт PNG");
+    exportSvgAction = bar->addAction("Экспорт SVG");
+    exportPngAction->setEnabled(false);
+    exportSvgAction->setEnabled(false);
+    bar->addSeparator();
     bar->addWidget(new QLabel(" Допуск "));
     tolerance = new QDoubleSpinBox;
     tolerance->setDecimals(9);
@@ -57,6 +62,8 @@ Window::Window()
     connect(calculate,&QAction::triggered,this,&Window::run);
     connect(inputs,&QAction::triggered,this,&Window::editInputs);
     connect(history,&QAction::triggered,this,&Window::showHistory);
+    connect(exportPngAction,&QAction::triggered,this,[this]{ exportDiagram(false); });
+    connect(exportSvgAction,&QAction::triggered,this,[this]{ exportDiagram(true); });
     connect(&watcher,&QFutureWatcher<Result>::finished,this,&Window::finish);
     auto dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QDir().mkpath(dir);
@@ -83,6 +90,9 @@ void Window::load(QJsonObject object)
 void Window::setBusy(bool busy)
 {
     for (auto *action : {open,inputs,calculate,history}) action->setEnabled(!busy);
+    const bool hasDiagram = !diagram->scene()->items().isEmpty();
+    exportPngAction->setEnabled(!busy && hasDiagram);
+    exportSvgAction->setEnabled(!busy && hasDiagram);
     tolerance->setEnabled(!busy);
 }
 
@@ -99,10 +109,12 @@ void Window::finish()
     try {
         auto r = watcher.result();
         diagram->display(network,r);
+        exportPngAction->setEnabled(true);
+        exportSvgAction->setEnabled(true);
         table->setRowCount(int(r.streams.size()));
-        auto status = QString("%1   •   Итераций %2   •   ΔG %3 кг/с   •   ΔT %4 °C")
+        auto status = QString("%1   •   Итераций %2   •   ΔG %3 кг/с   •   ΔT %4 °C   •   Δcp %5 кДж/(кг·К)")
             .arg(r.converged ? "Сошлось" : "Достигнут предел итераций").arg(r.iterations)
-            .arg(r.flowError,0,'g',4).arg(r.tempError,0,'g',4);
+            .arg(r.flowError,0,'g',4).arg(r.tempError,0,'g',4).arg(r.cpError,0,'g',4);
         QString summary = status+"\n\n";
         for (int i=0; i<table->rowCount(); ++i) {
             auto s = r.streams[i];
@@ -125,10 +137,22 @@ void Window::finish()
         diagram->scene()->clearSelection();
         table->setRowCount(0);
         diagram->hide();
+        exportPngAction->setEnabled(false);
+        exportSvgAction->setEnabled(false);
         statusBar()->showMessage("Расчёт прерван. Проверьте диапазон параметров.");
         return;
     }
     diagram->show();
+}
+
+void Window::exportDiagram(bool svg)
+{
+    const QString suffix = svg ? "svg" : "png";
+    const QString path = QFileDialog::getSaveFileName(this,"Экспорт схемы",network.name+"."+suffix,
+        svg ? "SVG (*.svg)" : "PNG (*.png)");
+    if (path.isEmpty()) return;
+    const bool saved = svg ? diagram->exportSvg(path) : diagram->exportPng(path);
+    if (!saved) QMessageBox::warning(this,"Экспорт схемы","Не удалось сохранить файл. Проверьте путь и права доступа.");
 }
 
 void Window::editInputs()

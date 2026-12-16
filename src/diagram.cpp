@@ -1,8 +1,23 @@
 #include "diagram.h"
 #include <QGraphicsScene>
 #include <QPainter>
+#include <QImage>
+#include <QSvgGenerator>
+#include <QFileInfo>
 #include <cmath>
 #include <algorithm>
+
+static QRectF exportRect(const QGraphicsScene *scene)
+{
+    return scene->itemsBoundingRect().adjusted(-30,-30,30,30);
+}
+
+static QSize exportSize(const QRectF &rect, int longestSide)
+{
+    double scale = longestSide / std::max(rect.width(),rect.height());
+    return {std::max(1,int(std::ceil(rect.width()*scale))),
+            std::max(1,int(std::ceil(rect.height()*scale)))};
+}
 
 class Equipment : public QGraphicsItem {
     Node node;
@@ -70,10 +85,10 @@ void Diagram::display(const Network &n,const Result &r)
             path.cubicTo({a.x()+45,bottom},{b.x()-45,bottom},b);
         } else path.cubicTo(a+QPointF(60,0),b-QPointF(60,0),b);
         auto *curve = scene()->addPath(path);
-        auto *arrow = scene()->addPolygon(QPolygonF{{8,0},{-6,-5},{-6,5}},Qt::NoPen);
+        auto *arrow = scene()->addPolygon(QPolygonF{{8,0},{-6,-5},{-6,5}},QPen(Qt::black,1.2));
         arrow->setPos(a);
         arrow->setVisible(state.flow>0);
-        arrow->setZValue(1);
+        arrow->setZValue(3);
         QString info = QString("%1   %2 кг/с   %3 °C").arg(s.id).arg(state.flow,0,'g',5)
             .arg(state.flow ? QString::number(state.temperature(),'g',5) : QString("—"));
         curve->setToolTip(info);
@@ -92,7 +107,9 @@ void Diagram::colorByTemperature(bool enabled)
 {
     thermal = enabled;
     double low = INFINITY, high = -INFINITY;
+    double peakFlow = 0;
     for (auto &l : lines) {
+        peakFlow = std::max(peakFlow,l.flow);
         if (!l.flow) continue;
         double v = thermal ? l.temperature : l.flow;
         low = std::min(low,v); high = std::max(high,v);
@@ -101,9 +118,45 @@ void Diagram::colorByTemperature(bool enabled)
         double v = thermal ? l.temperature : l.flow;
         double t = high>low ? std::clamp((v-low)/(high-low),0.,1.) : 0.5;
         auto c = l.flow ? QColor::fromHsvF((1-t)*0.61,0.85,0.76) : QColor("#a4afb5");
-        l.path->setPen(QPen(c,4));
+        double width = l.flow > 0 && peakFlow > 0 ? 2.0+6.0*std::sqrt(l.flow/peakFlow) : 1.5;
+        QPen pen(c,width);
+        pen.setCapStyle(Qt::RoundCap);
+        pen.setJoinStyle(Qt::RoundJoin);
+        l.path->setPen(pen);
         l.arrow->setBrush(c);
+        l.arrow->setPen(QPen(Qt::black,1.2));
     }
+}
+
+bool Diagram::exportPng(const QString &path) const
+{
+    const auto rect = exportRect(scene());
+    if (rect.isEmpty()) return false;
+    QImage image(exportSize(rect,2400),QImage::Format_ARGB32_Premultiplied);
+    image.fill(QColor("#f5f8fa"));
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    scene()->render(&painter,QRectF(QPointF(0,0),image.size()),rect,Qt::KeepAspectRatio);
+    painter.end();
+    return image.save(path,"PNG");
+}
+
+bool Diagram::exportSvg(const QString &path) const
+{
+    const auto rect = exportRect(scene());
+    if (rect.isEmpty()) return false;
+    QSvgGenerator generator;
+    generator.setFileName(path);
+    generator.setSize(exportSize(rect,2400));
+    generator.setViewBox(QRect(QPoint(0,0),generator.size()));
+    generator.setTitle("Технологическая схема");
+    generator.setDescription("Экспорт технологической схемы FlowScheme");
+    QPainter painter;
+    if (!painter.begin(&generator)) return false;
+    painter.fillRect(QRectF(QPointF(0,0),generator.size()),QColor("#f5f8fa"));
+    scene()->render(&painter,QRectF(QPointF(0,0),generator.size()),rect,Qt::KeepAspectRatio);
+    painter.end();
+    return QFileInfo::exists(path) && QFileInfo(path).size() > 0;
 }
 
 void Diagram::resizeEvent(QResizeEvent *e)

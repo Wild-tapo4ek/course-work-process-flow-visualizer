@@ -22,14 +22,16 @@ int main(int argc, char **argv)
         doc["streams"] = edges;
         auto n = parse(doc);
         auto r = solve(n,1e-6);
-        std::cout << recycle << " " << r.iterations << " " << r.flowError << " " << r.tempError << "\n";
+        std::cout << recycle << " " << r.iterations << " " << r.flowError << " "
+                  << r.tempError << " " << r.cpError << "\n";
         if (recycle == 1) {
-            if (r.converged || r.iterations!=10000) return 2;
+            if (r.converged || r.iterations!=10000 || r.flowError<=1e-6) return 2;
         } else {
             const auto &out = r.streams.back();
             if (!r.converged || std::abs(out.flow-100)>2e-6 ||
                 std::abs(out.temperature()-35)>1e-8 ||
-                std::abs(r.streams[3].flow-100*recycle/(1-recycle))>3e-5) return 3;
+                std::abs(r.streams[3].flow-100*recycle/(1-recycle))>3e-5 ||
+                r.flowError>1e-6 || r.tempError>1e-6 || r.cpError>1e-6) return 3;
         }
     }
     return 0;
