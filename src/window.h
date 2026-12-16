@@ -14,7 +14,7 @@ private:
     Diagram *diagram;
     QTableWidget *table;
     QDoubleSpinBox *tolerance;
-    QAction *open, *inputs, *calculate, *history;
+    QAction *open, *inputs, *calculate, *history, *exportPngAction, *exportSvgAction;
     QJsonObject document;
     Network network;
     QFutureWatcher<Result> watcher;
@@ -24,5 +24,6 @@ private:
     void finish();
     void editInputs();
     void showHistory();
+    void exportDiagram(bool svg);
     void setBusy(bool busy);
 };

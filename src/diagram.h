@@ -9,6 +9,8 @@ public:
     Diagram();
     void display(const Network &network, const Result &result);
     void colorByTemperature(bool enabled);
+    bool exportPng(const QString &path) const;
+    bool exportSvg(const QString &path) const;
 protected:
     void resizeEvent(QResizeEvent *event) override;
 private:

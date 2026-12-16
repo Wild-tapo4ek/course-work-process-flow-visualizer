@@ -102,7 +102,7 @@ Result solve(const Network &n, double tolerance, int limit)
             }
         }
         r.flowError = r.tempError = 0;
-        double cpError = 0;
+        r.cpError = 0;
         for (size_t i=0; i<next.size(); ++i) {
             auto &a = next[i], &b = r.streams[i];
             require(std::isfinite(a.flow) && std::isfinite(a.heat) && std::isfinite(a.capacity) &&
@@ -111,11 +111,11 @@ Result solve(const Network &n, double tolerance, int limit)
             r.tempError = std::max(r.tempError, std::abs(a.temperature()-b.temperature()));
             double cpA = a.flow ? a.capacity/a.flow : 0;
             double cpB = b.flow ? b.capacity/b.flow : 0;
-            cpError = std::max(cpError, std::abs(cpA-cpB));
+            r.cpError = std::max(r.cpError, std::abs(cpA-cpB));
         }
         r.iterations = k;
         r.streams.swap(next);
-        r.converged = std::max({r.flowError,r.tempError,cpError}) <= tolerance;
+        r.converged = std::max({r.flowError,r.tempError,r.cpError}) <= tolerance;
         if (r.converged) break;
     }
     return r;
